@@ -36,7 +36,7 @@ File Description:
 #include <cstddef>      // std::size_t
 #include <array>        // std::array
 
-static consteval std::array<unsigned char, 256> make_lookup_table()
+static consteval inline std::array<unsigned char, 256> make_lookup_table()
 {
     std::array<unsigned char, 256> table{};
 
@@ -78,18 +78,13 @@ static inline unsigned char normalize(unsigned char c) {return lookup_table[c];}
  *     upper_limit *= (1 - (i / prefixDepthSearch));
 */
 static constexpr inline float upper_limit_table[5][5] = {
-    {2.0, 0.0,      0.0,        0.0,    0.0},
-    {2.0, 1.0,      0.0,        0.0,    0.0},
-    {2.0, 1.333333, 0.444444,   0.0,    0.0},
-    {2.0, 1.5,      0.75,       0.1875, 0.0},
-    {2.0, 1.6,      0.96,       0.384,  0.0768},
+    {2.0f, 0.0f,      0.0f,      0.0f,    0.0f},
+    {2.0f, 1.0f,      0.0f,      0.0f,    0.0f},
+    {2.0f, 1.333333f, 0.444444f, 0.0f,    0.0f},
+    {2.0f, 1.5f,      0.75f,     0.1875f, 0.0f},
+    {2.0f, 1.6f,      0.96f,     0.384f,  0.0768f},
 };
 
-// n = a.size()
-// m = b.size()
-// best  -> o(m + min(n, m))
-// moy   -> o(m + min(n, m))
-// worst -> o(m + min(n, m))
 // case sensitive
 template<std::uint32_t prefixDepthSearch = 3, typename UINTN = std::uint32_t>
 float c2dmp_optimized(const std::string_view a, const std::string_view b)
@@ -113,7 +108,7 @@ float c2dmp_optimized(const std::string_view a, const std::string_view b)
     UINTN same = 0; // boolean
     UINTN tmp = 0; // boolean
     float dist = (max - min); // Remove already know char that are diff 'char' <> 'none'
-    float coef = 1.;
+    float coef = 1.0f;
     unsigned char ca = '\0';
     unsigned char cb = '\0';
 
@@ -123,8 +118,23 @@ float c2dmp_optimized(const std::string_view a, const std::string_view b)
 
     // Compute difference weigth & other counter
     for (std::size_t i = 0; i < min; ++i) {
+        // basic call & condition
         ca = normalize(a[i]);
         cb = normalize(b[i]);
+        same = (ca == cb);
+
+        // difference computing
+        dist += !same;
+        dist -= ((a[i] != ca) && (a[i] == b[i])) * 0.5f;
+
+        // missplaced char computing
+        tmp = (!same & (cc[ca] > 0));
+        missplaced_char += tmp;
+        cc[ca] -= tmp;
+        missplaced_char -= (same & (cc[cb] == 0));
+        cc[cb] -= (same & (cc[cb] > 0));
+
+        // prefix depth for max size computing
         if constexpr (prefixDepthSearch >= 1) {
             prefix0 |= (i == 0);
             prefix0 &= (ca == normalize(b[prefix_size0]));
@@ -165,23 +175,15 @@ float c2dmp_optimized(const std::string_view a, const std::string_view b)
             prefix_depth += tmp * ((i - (prefix_size4 - 1)) - prefix_depth);
             prefix_size += tmp * (prefix_size4 - prefix_size);
         }
-        same = (ca == cb);
-        dist += !same;
-        dist -= ((a[i] != ca) && (a[i] == b[i])) * .5;
-        tmp = (!same & (cc[ca] > 0));
-        missplaced_char += tmp;
-        cc[ca] -= tmp;
-        missplaced_char -= (same & (cc[cb] == 0));
-        cc[cb] -= (same & (cc[cb] > 0));
     }
 
     // Compute missplaced char weigth
     // 1.01 <= coef <= 1.25
     // 1.01 -> 0 char diff
     // 1.25 -> 10 char diff
-    coef = 1.01 + ((max - min) / 10.) * .25;
-    coef = (coef < 1.01) ? 1.01 : coef;
-    coef = (coef > 1.25) ? 1.25 : coef;
+    coef = 1.01f + ((max - min) / 10.0f) * 0.25f;
+    coef = (coef < 1.01f) ? 1.01f : coef;
+    coef = (coef > 1.25f) ? 1.25f : coef;
     dist -= missplaced_char * coef;
 
     // Compute prefix weigth
