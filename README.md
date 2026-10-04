@@ -46,7 +46,7 @@ This algorithm is used to determine the distance between 2 words. It generates a
 - **s1** (source) = the first string from which characters are extracted
 - **s2** (target) = the second string in which these characters are searched and compared
 - **prefixDepthSearch** (default: `3`) = depth of the prefix search
-- **UINTN** (default: `uint32_t`) = type used for the computation of values, which limits the maximum value and influences the optimisation
+- **UIntT** (default: `std::uint_fast8_t`) = type used for the computation of values, which limits the maximum value and influences the optimisation
 
 ### Core Principles
 
@@ -95,7 +95,7 @@ and the biggest prefix marked as 'prefix_size'.
 The coefficient is proportional to the percentage of the prefix size compared to the length of s1.
 Limits: 0 <= upper_limit <= 2, 0 <= coef <= upper_limit 
 upper_limit = 2
-for i in prefix_depth: 
+for i in 1..prefix_depth:
     upper_limit *= (1 - (i / prefixDepthSearch))
 coef = (upper_limit * (prefix_size / len(s1))); 
 ```
@@ -106,7 +106,7 @@ coef = (upper_limit * (prefix_size / len(s1)));
 
 - **n** = `len(s1)`
 - **m** = `len(s2)`
-- **k** = `sizeof(UINTN)` → can be `1`, `2`, `4` or `8` for respectively `uint8_t`, `uint16_t`, `uint32_t` and `uint64_t`
+- **k** = `sizeof(UIntT)` → can be `1`, `2`, `4` or `8` for respectively `uint8_t`, `uint16_t`, `uint32_t` and `uint64_t`
 
 ### Time Complexity
 

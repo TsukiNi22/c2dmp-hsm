@@ -31,23 +31,38 @@ jobs:
         run: |
           set -e
 
-          # Change namespace and macro usages
-          sed -i \
-            -e 's/namespace c2dmp/namespace utils::algorithms::c2dmp/' \
-            -e 's/c2dmp::algorithm/utils::algorithms::c2dmp/g' \
-            "c2dmp-hsm/include/c2dmp-hsm/c2dmp-hsm.hpp"
-          find c2dmp-hsm/include/c2dmp-hsm/algorithm -type f \( -name "*" \) \
+          # Change namespace, guards and attributes (std -> libutils macros)
+          find c2dmp-hsm/include/c2dmp-hsm -type f -name "*.hpp" \
             -exec sed -i \
-            -e 's/namespace c2dmp::algorithm/namespace utils::algorithms::c2dmp/' \
-            -e '/#include <string_view>/i #include "utils/attribute/Attribute.hpp"' \
-            -e 's/\<alignas\>/_alignas/g' \
+            -e 's/\bc2dmp::algorithm\b/utils::algorithms::c2dmp/g' \
+            -e 's/namespace c2dmp\b/namespace utils::algorithms::c2dmp/' \
+            -e 's/\b\(F\?\(OPTIMIZED\|SIMPLIFIED\)\)_H\b/C2DMP_\1_H/g' \
+            -e '/^    \/\* type \*\/$/a\    #include "utils/attribute/Attribute.hpp" // _hot, _nodiscard, _unused, _unlikely, _deprecated, _alignas' \
+            -e 's/\[\[deprecated(\([^]]*\))\]\]/_deprecated(\1)/g' \
             -e 's/\[\[maybe_unused\]\]/_unused/g' \
-            -e 's/\[\[deprecated("This version isn'\''t the most optimized one, you should use c2dmp_foptimized or c2dmp")\]\]/_deprecated("This version isn'\''t the most optimized one, you should use c2dmp_optimized or c2dmp")/g' \
+            -e 's/\[\[nodiscard\]\]/_nodiscard/g' \
+            -e 's/\[\[unlikely\]\]/_unlikely/g' \
+            -e 's/\[\[likely\]\]/_likely/g' \
+            -e 's/\[\[gnu::hot\]\]/_hot/g' \
+            -e 's/\[\[gnu::cold\]\]/_cold/g' \
+            -e 's/\<alignas\>/_alignas/g' \
             {} +
+
+          # Every standard attribute must have been converted
+          if grep -rn '\[\[' c2dmp-hsm/include/c2dmp-hsm; then
+            echo "::error::Standard attribute(s) left without libutils macro conversion"
+            exit 1
+          fi
 
           # Move files
           rm -rf libutils/include/utils/algorithms/c2dmp-hsm
           cp -r c2dmp-hsm/include/c2dmp-hsm libutils/include/utils/algorithms/c2dmp-hsm
+
+      - name: Check the synced headers compile in libutils
+        run: |
+          set -e
+          printf '#include <utils/utils.hpp>\nint main(void) {return utils::algorithms::c2dmp::c2dmp("a", "b") < 0;}\n' > check.cpp
+          clang++ -std=c++20 -W -Wall -Wextra -Wpedantic -Wshadow -Ilibutils/include check.cpp -o check
 
       - name: Commit and push
         working-directory: libutils
