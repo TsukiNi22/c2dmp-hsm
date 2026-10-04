@@ -59,10 +59,20 @@ jobs:
           cp -r c2dmp-hsm/include/c2dmp-hsm libutils/include/utils/algorithms/c2dmp-hsm
 
       - name: Check the synced headers compile in libutils
+        working-directory: libutils
         run: |
           set -e
-          printf '#include <utils/utils.hpp>\nint main(void) {return utils::algorithms::c2dmp::c2dmp("a", "b") < 0;}\n' > check.cpp
-          clang++ -std=c++20 -W -Wall -Wextra -Wpedantic -Wshadow -Ilibutils/include check.cpp -o check
+
+          # Every header must compile alone inside libutils
+          for header in $(find include/utils/algorithms/c2dmp-hsm -name "*.hpp"); do
+            echo "Checking $header"
+            clang++ -std=c++20 -W -Wall -Wextra -Wshadow -Werror -Wno-#warnings -fsyntax-only -x c++ "$header" -Iinclude
+          done
+
+          # And through the libutils root include (_C2DMP only: the exception headers are generated at build time)
+          printf '#define _C2DMP\n#include <utils/utils.hpp>\nint main(void) {return utils::algorithms::c2dmp::c2dmp("a", "b") < 0;}\n' > check.cpp
+          clang++ -std=c++20 -W -Wall -Wextra -Wpedantic -Wshadow -Wno-#warnings -Iinclude check.cpp -o check
+          rm -f check.cpp check
 
       - name: Commit and push
         working-directory: libutils
